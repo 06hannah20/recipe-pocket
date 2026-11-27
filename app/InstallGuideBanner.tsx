@@ -35,9 +35,12 @@ export default function InstallGuideBanner() {
           ホーム画面に追加して使うと便利です
         </p>
         <p style={{ fontSize: "13px", lineHeight: 1.6, marginTop: "8px", color: "#333333" }}>
-          iPhoneは下の「共有」→「ホーム画面に追加」、Androidは右上の「メニュー（⋮）」→「ホーム画面に追加」から追加できます。
+          iPhoneは「共有」マークから「ホーム画面に追加」、Androidは右上の「メニュー（⋮）」から「ホーム画面に追加」を押して使ってね。
         </p>
-        <div style={{ marginTop: "16px", display: "flex", justifyContent: "flex-end" }}>
+        <p style={{ fontSize: "12px", lineHeight: 1.5, marginTop: "10px", color: "#555555", textAlign: "right" }}>
+          なつ美より
+        </p>
+        <div style={{ marginTop: "14px", display: "flex", justifyContent: "flex-end" }}>
           <button
             type="button"
             onClick={() => setOpen(false)}
