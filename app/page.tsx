@@ -16,6 +16,8 @@ type Recipe = {
 };
 
 const STORAGE_KEY = "recipe_pocket_recipes_v1";
+const AI_USAGE_KEY = "recipe_pocket_ai_usage_v1";
+const DAILY_AI_LIMIT = 30;
 
 const INITIAL_RECIPES: Recipe[] = [
   {
@@ -62,6 +64,10 @@ type SpeechRecognitionLike = {
   stop: () => void;
 };
 
+function getTodayKey(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
 export default function RecipePocketPage() {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -82,6 +88,11 @@ export default function RecipePocketPage() {
   const [kidFriendly, setKidFriendly] = useState(true);
   const [memo, setMemo] = useState("");
 
+  // AI食材抽出の状態
+  const [isExtracting, setIsExtracting] = useState(false);
+  const [aiStatus, setAiStatus] = useState("");
+  const [aiCountToday, setAiCountToday] = useState(0);
+
   // 初回読み込み
   useEffect(() => {
     try {
@@ -96,6 +107,18 @@ export default function RecipePocketPage() {
     } finally {
       setLoaded(true);
     }
+
+    try {
+      const rawUsage = localStorage.getItem(AI_USAGE_KEY);
+      if (rawUsage) {
+        const parsed = JSON.parse(rawUsage) as { date?: string; count?: number };
+        if (parsed.date === getTodayKey() && typeof parsed.count === "number") {
+          setAiCountToday(parsed.count);
+        }
+      }
+    } catch {
+      // 読み込み失敗時は無視
+    }
   }, []);
 
   // 変更時に自動保存
@@ -107,6 +130,59 @@ export default function RecipePocketPage() {
       // 保存失敗時は無視
     }
   }, [recipes, loaded]);
+
+  const recordAiUsage = () => {
+    const today = getTodayKey();
+    const nextCount = aiCountToday + 1;
+    setAiCountToday(nextCount);
+    try {
+      localStorage.setItem(AI_USAGE_KEY, JSON.stringify({ date: today, count: nextCount }));
+    } catch {
+      // 保存失敗時は無視
+    }
+  };
+
+  // AIで食材を自動抽出
+  const handleExtractIngredients = async () => {
+    if (!title.trim() && !memo.trim()) {
+      setAiStatus("先に「料理名」か「メモ・作り方」を入力してみてください。");
+      return;
+    }
+
+    if (aiCountToday >= DAILY_AI_LIMIT) {
+      setAiStatus(`本日のAI自動入力の上限（${DAILY_AI_LIMIT}回）に達しました。明日またお試しください。`);
+      return;
+    }
+
+    setIsExtracting(true);
+    setAiStatus("AIが食材を抽出しています…");
+
+    try {
+      const res = await fetch("/api/extract-ingredients", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: title.trim(),
+          memo: memo.trim(),
+          url: url.trim(),
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data?.ingredients) {
+        setAiStatus(data?.error || "食材の自動入力に失敗しました。");
+        return;
+      }
+
+      setIngredients(data.ingredients);
+      recordAiUsage();
+      setAiStatus("食材を自動入力しました！必要に応じて微調整してください。");
+    } catch {
+      setAiStatus("通信エラーが発生しました。時間をおいてもう一度お試しください。");
+    } finally {
+      setIsExtracting(false);
+    }
+  };
 
   // 音声入力の開始・停止
   const handleVoiceSearch = () => {
@@ -229,6 +305,7 @@ export default function RecipePocketPage() {
     setUrl("");
     setIngredients("");
     setMemo("");
+    setAiStatus("");
   };
 
   const toggleFavorite = (id: string) => {
@@ -484,9 +561,19 @@ export default function RecipePocketPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-stone-700">
-                食材（カンマ区切り）
-              </label>
+              <div className="flex items-center justify-between gap-2">
+                <label className="block text-xs font-semibold text-stone-700">
+                  食材（カンマ区切り）
+                </label>
+                <button
+                  type="button"
+                  onClick={handleExtractIngredients}
+                  disabled={isExtracting}
+                  className="rounded-lg bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-900 transition hover:bg-amber-200 disabled:opacity-50"
+                >
+                  {isExtracting ? "抽出中…" : "✨ AIで自動入力"}
+                </button>
+              </div>
               <input
                 type="text"
                 value={ingredients}
@@ -494,6 +581,9 @@ export default function RecipePocketPage() {
                 placeholder="例：鶏むね肉, 豆腐, 玉ねぎ"
                 className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
               />
+              {aiStatus && (
+                <p className="mt-1 text-xs text-amber-700">{aiStatus}</p>
+              )}
             </div>
 
             <label className="flex items-center gap-2 text-xs font-medium text-stone-700">
