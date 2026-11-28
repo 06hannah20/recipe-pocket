@@ -52,7 +52,7 @@ export async function POST(req: NextRequest) {
       const errText = await response.text();
       console.error("Gemini API error:", errText);
       return NextResponse.json(
-        { error: "AIからの応答取得に失敗しました。" },
+        { error: "AIからの応答取得に失敗しました。", detail: errText },
         { status: 502 }
       );
     }
@@ -61,7 +61,6 @@ export async function POST(req: NextRequest) {
     const rawText =
       data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() ?? "";
 
-    // 改行や余計な記号を整理してカンマ区切りに整える
     const cleanedIngredients = rawText
       .replace(/^食材[:：]\s*/i, "")
       .replace(/\n+/g, ", ")
