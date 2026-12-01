@@ -1,9 +1,34 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+
+const DISMISS_KEY = "recipe_pocket_hide_install_guide_v1";
 
 export default function InstallGuideBanner() {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
+  const [dontShowAgain, setDontShowAgain] = useState(false);
+
+  useEffect(() => {
+    try {
+      const hidden = localStorage.getItem(DISMISS_KEY) === "true";
+      if (!hidden) {
+        setOpen(true);
+      }
+    } catch {
+      setOpen(true);
+    }
+  }, []);
+
+  const handleClose = () => {
+    if (dontShowAgain) {
+      try {
+        localStorage.setItem(DISMISS_KEY, "true");
+      } catch {
+        // 保存失敗時は無視
+      }
+    }
+    setOpen(false);
+  };
 
   if (!open) return null;
 
@@ -40,10 +65,31 @@ export default function InstallGuideBanner() {
         <p style={{ fontSize: "12px", lineHeight: 1.5, marginTop: "10px", color: "#555555", textAlign: "right" }}>
           なつ美より
         </p>
+
+        <label
+          style={{
+            marginTop: "12px",
+            display: "flex",
+            alignItems: "center",
+            gap: "8px",
+            fontSize: "13px",
+            color: "#333333",
+            cursor: "pointer",
+          }}
+        >
+          <input
+            type="checkbox"
+            checked={dontShowAgain}
+            onChange={(e) => setDontShowAgain(e.target.checked)}
+            style={{ width: "16px", height: "16px" }}
+          />
+          今後この表示しない
+        </label>
+
         <div style={{ marginTop: "14px", display: "flex", justifyContent: "flex-end" }}>
           <button
             type="button"
-            onClick={() => setOpen(false)}
+            onClick={handleClose}
             style={{
               backgroundColor: "#111111",
               color: "#ffffff",
@@ -52,6 +98,7 @@ export default function InstallGuideBanner() {
               padding: "10px 20px",
               fontSize: "13px",
               fontWeight: 700,
+              cursor: "pointer",
             }}
           >
             OK
