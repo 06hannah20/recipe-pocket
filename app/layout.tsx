@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Recipe Pocket",
+  title: "マイレシピメモ",
   description: "お気に入りレシピをまとめて管理できるアプリ",
 };
 

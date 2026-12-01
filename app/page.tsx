@@ -525,7 +525,7 @@ export default function RecipePocketPage() {
         <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3">
           <div>
             <h1 className="text-xl font-bold tracking-tight text-stone-900">
-              🍳 Recipe Pocket
+              🍳 マイレシピメモ
             </h1>
             <p className="text-xs text-stone-500">
               レシピ保存・音声検索アプリ
