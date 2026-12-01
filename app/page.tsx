@@ -8,6 +8,7 @@ type Recipe = {
   url: string;
   category: string;
   ingredients: string;
+  tags: string[];
   cookTimeMinutes: number | null;
   kidFriendly: boolean;
   memo: string;
@@ -19,6 +20,17 @@ const STORAGE_KEY = "recipe_pocket_recipes_v1";
 const AI_USAGE_KEY = "recipe_pocket_ai_usage_v1";
 const DAILY_AI_LIMIT = 30;
 
+const PRESET_TAGS = [
+  "#ワインに合う",
+  "#おつまみ",
+  "#作り置き",
+  "#時短",
+  "#お弁当",
+  "#ヘルシー",
+  "#おもてなし",
+  "#リピ確定",
+];
+
 const INITIAL_RECIPES: Recipe[] = [
   {
     id: "sample-1",
@@ -26,6 +38,7 @@ const INITIAL_RECIPES: Recipe[] = [
     url: "https://example.com/chicken-tofu",
     category: "主菜",
     ingredients: "鶏むね肉, 絹豆腐, ねぎ, だし",
+    tags: ["#時短", "#ヘルシー"],
     cookTimeMinutes: 10,
     kidFriendly: true,
     memo: "薄味にして子ども用に取り分けてから大人用に黒こしょうを足す",
@@ -38,6 +51,7 @@ const INITIAL_RECIPES: Recipe[] = [
     url: "https://example.com/pork-pepper",
     category: "主菜",
     ingredients: "豚こま切れ肉, ピーマン, にんにく",
+    tags: ["#お弁当", "#おつまみ"],
     cookTimeMinutes: 8,
     kidFriendly: false,
     memo: "平日の時短おかず。ごはんが進む味",
@@ -68,12 +82,35 @@ function getTodayKey(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+// 入力文字列を "#タグ" 形式の配列に整える
+function parseTags(raw: string): string[] {
+  const parts = raw
+    .split(/[,、\s]+/)
+    .map((t) => t.trim())
+    .filter((t) => t.length > 0)
+    .map((t) => (t.startsWith("#") || t.startsWith("＃") ? `#${t.slice(1)}` : `#${t}`));
+
+  return Array.from(new Set(parts));
+}
+
+// 定番タグをテキスト欄に追加・解除する
+function toggleTagInString(currentRaw: string, tag: string): string {
+  const normalized = tag.startsWith("#") ? tag : `#${tag}`;
+  const current = parseTags(currentRaw);
+  const exists = current.includes(normalized);
+  const next = exists
+    ? current.filter((t) => t !== normalized)
+    : [...current, normalized];
+  return next.join(", ");
+}
+
 export default function RecipePocketPage() {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [loaded, setLoaded] = useState(false);
 
-  // 検索・音声入力の状態
+  // 検索・タグ絞り込み・音声入力の状態
   const [searchQuery, setSearchQuery] = useState("");
+  const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [onlyFavorites, setOnlyFavorites] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [voiceStatus, setVoiceStatus] = useState("");
@@ -84,9 +121,23 @@ export default function RecipePocketPage() {
   const [url, setUrl] = useState("");
   const [category, setCategory] = useState("主菜");
   const [ingredients, setIngredients] = useState("");
+  const [tagsInput, setTagsInput] = useState("");
   const [cookTime, setCookTime] = useState("10");
   const [kidFriendly, setKidFriendly] = useState(true);
   const [memo, setMemo] = useState("");
+
+  // 編集中のレシピIDと編集フォームの状態
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editUrl, setEditUrl] = useState("");
+  const [editCategory, setEditCategory] = useState("主菜");
+  const [editIngredients, setEditIngredients] = useState("");
+  const [editTagsInput, setEditTagsInput] = useState("");
+  const [editCookTime, setEditCookTime] = useState("10");
+  const [editKidFriendly, setEditKidFriendly] = useState(true);
+  const [editMemo, setEditMemo] = useState("");
+  const [isEditExtracting, setIsEditExtracting] = useState(false);
+  const [editAiStatus, setEditAiStatus] = useState("");
 
   // AI食材抽出の状態
   const [isExtracting, setIsExtracting] = useState(false);
@@ -98,7 +149,13 @@ export default function RecipePocketPage() {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
-        setRecipes(JSON.parse(saved));
+        const parsed = JSON.parse(saved) as Recipe[];
+        setRecipes(
+          parsed.map((r) => ({
+            ...r,
+            tags: Array.isArray(r.tags) ? r.tags : [],
+          }))
+        );
       } else {
         setRecipes(INITIAL_RECIPES);
       }
@@ -176,7 +233,7 @@ export default function RecipePocketPage() {
     }
   };
 
-  // AIで食材を自動抽出
+  // AIで食材を自動抽出（新規登録フォーム用）
   const handleExtractIngredients = async () => {
     if (!title.trim() && !memo.trim()) {
       setAiStatus("先に「料理名」か「メモ・作り方」を入力してみてください。");
@@ -215,6 +272,48 @@ export default function RecipePocketPage() {
       setAiStatus("通信エラーが発生しました。時間をおいてもう一度お試しください。");
     } finally {
       setIsExtracting(false);
+    }
+  };
+
+  // AIで食材を自動抽出（編集フォーム用）
+  const handleExtractEditIngredients = async () => {
+    if (!editTitle.trim() && !editMemo.trim()) {
+      setEditAiStatus("先に「料理名」か「メモ」を入力してみてください。");
+      return;
+    }
+
+    if (aiCountToday >= DAILY_AI_LIMIT) {
+      setEditAiStatus(`本日のAI自動入力の上限（${DAILY_AI_LIMIT}回）に達しました。`);
+      return;
+    }
+
+    setIsEditExtracting(true);
+    setEditAiStatus("AIが食材を抽出しています…");
+
+    try {
+      const res = await fetch("/api/extract-ingredients", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: editTitle.trim(),
+          memo: editMemo.trim(),
+          url: editUrl.trim(),
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data?.ingredients) {
+        setEditAiStatus(data?.error || "食材の自動入力に失敗しました。");
+        return;
+      }
+
+      setEditIngredients(data.ingredients);
+      recordAiUsage();
+      setEditAiStatus("食材を自動入力しました！");
+    } catch {
+      setEditAiStatus("通信エラーが発生しました。");
+    } finally {
+      setIsEditExtracting(false);
     }
   };
 
@@ -259,11 +358,20 @@ export default function RecipePocketPage() {
 
     recognitionRef.current = recognition;
     setIsListening(true);
-    setVoiceStatus("話しかけてください…（例：「鶏むね肉と豆腐」「10分以内」「子ども向け」）");
+    setVoiceStatus("話しかけてください…（例：「鶏むね肉と豆腐」「10分以内」「ワインに合う」）");
     recognition.start();
   };
 
-  // 自然文っぽい検索条件の抽出（10分以内・子ども向け・キーワード）
+  // 保存済みレシピに使われている全タグ一覧（検索チップ用）
+  const allTags = useMemo(() => {
+    const set = new Set<string>();
+    recipes.forEach((r) => {
+      (r.tags || []).forEach((t) => set.add(t));
+    });
+    return Array.from(set);
+  }, [recipes]);
+
+  // 自然文っぽい検索条件の抽出（10分以内・子ども向け・キーワード/タグ）
   const parsedFilters = useMemo(() => {
     const raw = searchQuery.trim();
     const lower = raw.toLowerCase();
@@ -282,7 +390,7 @@ export default function RecipePocketPage() {
       .replace(/(子ども向け|子供向け|子どもが食べられる|子供が食べられる|子ども|子供|キッズ|簡単|簡単な|料理|レシピ|を探して|を作って|保存済み|前に保存した)/g, " ")
       .replace(/(と|や|で|の|を使った|を使った料理|を)/g, " ")
       .split(/\s+/)
-      .map((w) => w.trim())
+      .map((w) => w.trim().replace(/^[#＃]/, ""))
       .filter((w) => w.length > 0);
 
     return {
@@ -297,6 +405,7 @@ export default function RecipePocketPage() {
   const filteredRecipes = useMemo(() => {
     return recipes.filter((r) => {
       if (onlyFavorites && !r.favorite) return false;
+      if (selectedTag && !(r.tags || []).includes(selectedTag)) return false;
       if (parsedFilters.wantsKidFriendly && !r.kidFriendly) return false;
       if (
         parsedFilters.maxMinutes !== null &&
@@ -306,7 +415,8 @@ export default function RecipePocketPage() {
       }
 
       if (parsedFilters.keywords.length > 0) {
-        const haystack = `${r.title} ${r.category} ${r.ingredients} ${r.memo}`.toLowerCase();
+        const tagsJoined = (r.tags || []).join(" ");
+        const haystack = `${r.title} ${r.category} ${r.ingredients} ${tagsJoined} ${r.memo}`.toLowerCase();
         const matchesAll = parsedFilters.keywords.every((kw) =>
           haystack.includes(kw.toLowerCase())
         );
@@ -314,7 +424,7 @@ export default function RecipePocketPage() {
       }
       return true;
     });
-  }, [recipes, onlyFavorites, parsedFilters]);
+  }, [recipes, onlyFavorites, selectedTag, parsedFilters]);
 
   const handleAddRecipe = (e: React.FormEvent) => {
     e.preventDefault();
@@ -327,6 +437,7 @@ export default function RecipePocketPage() {
       url: url.trim(),
       category,
       ingredients: ingredients.trim(),
+      tags: parseTags(tagsInput),
       cookTimeMinutes: Number.isFinite(parsedTime) ? parsedTime : null,
       kidFriendly,
       memo: memo.trim(),
@@ -338,8 +449,58 @@ export default function RecipePocketPage() {
     setTitle("");
     setUrl("");
     setIngredients("");
+    setTagsInput("");
     setMemo("");
     setAiStatus("");
+  };
+
+  const startEditing = (recipe: Recipe) => {
+    setEditingId(recipe.id);
+    setEditTitle(recipe.title);
+    setEditUrl(recipe.url);
+    setEditCategory(recipe.category);
+    setEditIngredients(recipe.ingredients);
+    setEditTagsInput((recipe.tags || []).join(", "));
+    setEditCookTime(recipe.cookTimeMinutes !== null ? String(recipe.cookTimeMinutes) : "");
+    setEditKidFriendly(recipe.kidFriendly);
+    setEditMemo(recipe.memo);
+    setEditAiStatus("");
+  };
+
+  const cancelEditing = () => {
+    setEditingId(null);
+    setEditAiStatus("");
+  };
+
+  const handleSaveEdit = (e: React.FormEvent, id: string) => {
+    e.preventDefault();
+    if (!editTitle.trim()) return;
+
+    const parsedTime = editCookTime.trim() === "" ? null : Number(editCookTime);
+    const updatedTags = parseTags(editTagsInput);
+
+    setRecipes((prev) =>
+      prev.map((r) =>
+        r.id === id
+          ? {
+              ...r,
+              title: editTitle.trim(),
+              url: editUrl.trim(),
+              category: editCategory,
+              ingredients: editIngredients.trim(),
+              tags: updatedTags,
+              cookTimeMinutes: Number.isFinite(parsedTime) ? parsedTime : null,
+              kidFriendly: editKidFriendly,
+              memo: editMemo.trim(),
+            }
+          : r
+      )
+    );
+    if (selectedTag && !updatedTags.includes(selectedTag)) {
+      setSelectedTag(null);
+    }
+    setEditingId(null);
+    setEditAiStatus("");
   };
 
   const toggleFavorite = (id: string) => {
@@ -349,8 +510,14 @@ export default function RecipePocketPage() {
   };
 
   const deleteRecipe = (id: string) => {
+    if (editingId === id) {
+      setEditingId(null);
+    }
     setRecipes((prev) => prev.filter((r) => r.id !== id));
   };
+
+  const newFormTags = useMemo(() => parseTags(tagsInput), [tagsInput]);
+  const editFormTags = useMemo(() => parseTags(editTagsInput), [editTagsInput]);
 
   return (
     <div className="min-h-screen bg-amber-50/50 text-stone-800">
@@ -361,7 +528,7 @@ export default function RecipePocketPage() {
               🍳 Recipe Pocket
             </h1>
             <p className="text-xs text-stone-500">
-              レシピ保存・音声検索プロトタイプ
+              レシピ保存・音声検索アプリ
             </p>
           </div>
           <button
@@ -379,7 +546,7 @@ export default function RecipePocketPage() {
       </header>
 
       <main className="mx-auto grid max-w-4xl gap-6 px-4 py-6 md:grid-cols-5">
-        {/* 左カラム：検索＋レシピ一覧 */}
+        {/* 左カラム：検索＋タグ絞り込み＋レシピ一覧 */}
         <section className="space-y-4 md:col-span-3">
           <div className="rounded-2xl border border-amber-200 bg-white p-4 shadow-xs">
             <label htmlFor="recipe-search" className="block text-sm font-semibold text-stone-700">
@@ -391,7 +558,7 @@ export default function RecipePocketPage() {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="例：鶏むね肉と豆腐 / 10分以内 / 子ども向け"
+                placeholder="例：鶏むね肉 / 10分以内 / ワインに合う"
                 className="flex-1 rounded-xl border border-stone-300 px-3.5 py-2 text-sm focus:border-amber-500 focus:outline-none"
               />
               <button
@@ -405,11 +572,12 @@ export default function RecipePocketPage() {
               >
                 {isListening ? "停止" : "🎤 音声"}
               </button>
-              {searchQuery && (
+              {(searchQuery || selectedTag) && (
                 <button
                   type="button"
                   onClick={() => {
                     setSearchQuery("");
+                    setSelectedTag(null);
                     setVoiceStatus("");
                   }}
                   className="rounded-xl border border-stone-300 px-3 py-2 text-xs text-stone-600 hover:bg-stone-100"
@@ -421,6 +589,34 @@ export default function RecipePocketPage() {
 
             {voiceStatus && (
               <p className="mt-2 text-xs text-amber-700">{voiceStatus}</p>
+            )}
+
+            {/* タグ絞り込みチップ */}
+            {allTags.length > 0 && (
+              <div className="mt-3 border-t border-stone-100 pt-2.5">
+                <p className="mb-1.5 text-xs font-semibold text-stone-500">
+                  🏷 タグで絞り込み
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {allTags.map((tag) => {
+                    const active = selectedTag === tag;
+                    return (
+                      <button
+                        key={tag}
+                        type="button"
+                        onClick={() => setSelectedTag(active ? null : tag)}
+                        className={`rounded-full px-2.5 py-1 text-xs font-medium transition ${
+                          active
+                            ? "bg-amber-500 text-white shadow-xs"
+                            : "bg-stone-100 text-stone-700 hover:bg-amber-100"
+                        }`}
+                      >
+                        {tag}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             )}
 
             {(parsedFilters.wantsKidFriendly || parsedFilters.maxMinutes !== null) && (
@@ -447,81 +643,285 @@ export default function RecipePocketPage() {
 
           {filteredRecipes.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-8 text-center text-sm text-stone-500">
-              条件に合うレシピが見つかりませんでした。検索条件を変えるか、右のフォームから追加してみてね！
+              条件に合うレシピが見つかりませんでした。検索条件やタグを変えるか、フォームから追加してみてね！
             </div>
           ) : (
             <div className="space-y-3">
-              {filteredRecipes.map((recipe) => (
-                <article
-                  key={recipe.id}
-                  className="rounded-2xl border border-stone-200 bg-white p-4 shadow-xs"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="rounded-md bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">
-                          {recipe.category}
-                        </span>
-                        {recipe.cookTimeMinutes !== null && (
-                          <span className="rounded-md bg-stone-100 px-2 py-0.5 text-xs text-stone-700">
-                            ⏱ 約{recipe.cookTimeMinutes}分
-                          </span>
+              {filteredRecipes.map((recipe) => {
+                const isEditing = editingId === recipe.id;
+
+                return (
+                  <article
+                    key={recipe.id}
+                    className="rounded-2xl border border-stone-200 bg-white p-4 shadow-xs"
+                  >
+                    {isEditing ? (
+                      <form onSubmit={(e) => handleSaveEdit(e, recipe.id)} className="space-y-3">
+                        <div className="flex items-center justify-between">
+                          <h3 className="text-sm font-bold text-stone-900">✏️ レシピを編集</h3>
+                          <button
+                            type="button"
+                            onClick={cancelEditing}
+                            className="text-xs text-stone-500 hover:text-stone-700"
+                          >
+                            キャンセル
+                          </button>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-stone-700">
+                            料理名（必須）
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            value={editTitle}
+                            onChange={(e) => setEditTitle(e.target.value)}
+                            className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-1.5 text-sm focus:border-amber-500 focus:outline-none"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-stone-700">
+                            参考URL
+                          </label>
+                          <input
+                            type="url"
+                            value={editUrl}
+                            onChange={(e) => setEditUrl(e.target.value)}
+                            placeholder="https://..."
+                            className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-1.5 text-sm focus:border-amber-500 focus:outline-none"
+                          />
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label className="block text-xs font-semibold text-stone-700">
+                              カテゴリ
+                            </label>
+                            <select
+                              value={editCategory}
+                              onChange={(e) => setEditCategory(e.target.value)}
+                              className="mt-1 w-full rounded-xl border border-stone-300 px-2.5 py-1.5 text-sm focus:border-amber-500 focus:outline-none"
+                            >
+                              <option value="主菜">主菜</option>
+                              <option value="副菜">副菜</option>
+                              <option value="汁物・スープ">汁物・スープ</option>
+                              <option value="ごはん・麺">ごはん・麺</option>
+                              <option value="おやつ・離乳食">おやつ・離乳食</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="block text-xs font-semibold text-stone-700">
+                              目安時間（分）
+                            </label>
+                            <input
+                              type="number"
+                              min={1}
+                              max={240}
+                              value={editCookTime}
+                              onChange={(e) => setEditCookTime(e.target.value)}
+                              className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-1.5 text-sm focus:border-amber-500 focus:outline-none"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <div className="flex items-center justify-between gap-2">
+                            <label className="block text-xs font-semibold text-stone-700">
+                              食材（カンマ区切り）
+                            </label>
+                            <button
+                              type="button"
+                              onClick={handleExtractEditIngredients}
+                              disabled={isEditExtracting}
+                              className="rounded-lg bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900 hover:bg-amber-200 disabled:opacity-50"
+                            >
+                              {isEditExtracting ? "抽出中…" : "✨ AIで自動入力"}
+                            </button>
+                          </div>
+                          <input
+                            type="text"
+                            value={editIngredients}
+                            onChange={(e) => setEditIngredients(e.target.value)}
+                            className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-1.5 text-sm focus:border-amber-500 focus:outline-none"
+                          />
+                          {editAiStatus && (
+                            <p className="mt-1 text-xs text-amber-700">{editAiStatus}</p>
+                          )}
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-stone-700">
+                            タグ（カンマ・スペース区切り）
+                          </label>
+                          <input
+                            type="text"
+                            value={editTagsInput}
+                            onChange={(e) => setEditTagsInput(e.target.value)}
+                            placeholder="例：#ワインに合う, #おつまみ"
+                            className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-1.5 text-sm focus:border-amber-500 focus:outline-none"
+                          />
+                          <div className="mt-1.5 flex flex-wrap gap-1">
+                            {PRESET_TAGS.map((tag) => {
+                              const selected = editFormTags.includes(tag);
+                              return (
+                                <button
+                                  key={tag}
+                                  type="button"
+                                  onClick={() =>
+                                    setEditTagsInput((prev) => toggleTagInString(prev, tag))
+                                  }
+                                  className={`rounded-full px-2 py-0.5 text-xs transition ${
+                                    selected
+                                      ? "bg-amber-500 text-white"
+                                      : "bg-stone-100 text-stone-600 hover:bg-amber-100"
+                                  }`}
+                                >
+                                  {tag}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <label className="flex items-center gap-2 text-xs font-medium text-stone-700">
+                          <input
+                            type="checkbox"
+                            checked={editKidFriendly}
+                            onChange={(e) => setEditKidFriendly(e.target.checked)}
+                            className="h-4 w-4 rounded border-stone-300 text-amber-600"
+                          />
+                          子ども向け・取り分けOK
+                        </label>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-stone-700">
+                            メモ・作り方ポイント
+                          </label>
+                          <textarea
+                            rows={2}
+                            value={editMemo}
+                            onChange={(e) => setEditMemo(e.target.value)}
+                            className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-1.5 text-sm focus:border-amber-500 focus:outline-none"
+                          />
+                        </div>
+
+                        <div className="flex justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={cancelEditing}
+                            className="rounded-xl border border-stone-300 px-3 py-1.5 text-xs font-semibold text-stone-600 hover:bg-stone-100"
+                          >
+                            やめる
+                          </button>
+                          <button
+                            type="submit"
+                            className="rounded-xl bg-amber-500 px-4 py-1.5 text-xs font-bold text-white hover:bg-amber-600"
+                          >
+                            変更を保存
+                          </button>
+                        </div>
+                      </form>
+                    ) : (
+                      <div>
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="rounded-md bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">
+                                {recipe.category}
+                              </span>
+                              {recipe.cookTimeMinutes !== null && (
+                                <span className="rounded-md bg-stone-100 px-2 py-0.5 text-xs text-stone-700">
+                                  ⏱ 約{recipe.cookTimeMinutes}分
+                                </span>
+                              )}
+                              {recipe.kidFriendly && (
+                                <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">
+                                  👶 子ども向け
+                                </span>
+                              )}
+                            </div>
+                            <h3 className="mt-1.5 text-base font-bold text-stone-900">
+                              {recipe.title}
+                            </h3>
+                          </div>
+
+                          <div className="flex shrink-0 items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => toggleFavorite(recipe.id)}
+                              aria-label="お気に入り切替"
+                              className="rounded-lg px-1.5 py-1 text-base hover:bg-stone-100"
+                            >
+                              {recipe.favorite ? "★" : "☆"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => startEditing(recipe)}
+                              className="rounded-lg border border-stone-200 px-2 py-1 text-xs font-medium text-stone-700 hover:bg-amber-50"
+                            >
+                              編集
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => deleteRecipe(recipe.id)}
+                              className="rounded-lg px-1.5 py-1 text-xs text-stone-400 hover:bg-red-50 hover:text-red-600"
+                            >
+                              削除
+                            </button>
+                          </div>
+                        </div>
+
+                        {recipe.tags && recipe.tags.length > 0 && (
+                          <div className="mt-2 flex flex-wrap gap-1.5">
+                            {recipe.tags.map((tag) => (
+                              <button
+                                key={tag}
+                                type="button"
+                                onClick={() =>
+                                  setSelectedTag((prev) => (prev === tag ? null : tag))
+                                }
+                                className={`rounded-full px-2.5 py-0.5 text-xs font-medium transition ${
+                                  selectedTag === tag
+                                    ? "bg-amber-500 text-white"
+                                    : "bg-amber-50 text-amber-800 hover:bg-amber-100"
+                                }`}
+                              >
+                                {tag}
+                              </button>
+                            ))}
+                          </div>
                         )}
-                        {recipe.kidFriendly && (
-                          <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">
-                            👶 子ども向け
-                          </span>
+
+                        {recipe.ingredients && (
+                          <p className="mt-2 text-xs text-stone-600">
+                            <span className="font-semibold">食材：</span>
+                            {recipe.ingredients}
+                          </p>
+                        )}
+
+                        {recipe.memo && (
+                          <p className="mt-1.5 rounded-lg bg-stone-50 p-2.5 text-xs text-stone-700">
+                            {recipe.memo}
+                          </p>
+                        )}
+
+                        {recipe.url && (
+                          <a
+                            href={recipe.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="mt-2 inline-block text-xs font-medium text-amber-700 underline hover:text-amber-800"
+                          >
+                            🔗 元レシピを開く
+                          </a>
                         )}
                       </div>
-                      <h3 className="mt-1.5 text-base font-bold text-stone-900">
-                        {recipe.title}
-                      </h3>
-                    </div>
-
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => toggleFavorite(recipe.id)}
-                        aria-label="お気に入り切替"
-                        className="rounded-lg px-2 py-1 text-lg hover:bg-stone-100"
-                      >
-                        {recipe.favorite ? "★" : "☆"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => deleteRecipe(recipe.id)}
-                        className="rounded-lg px-2 py-1 text-xs text-stone-400 hover:bg-red-50 hover:text-red-600"
-                      >
-                        削除
-                      </button>
-                    </div>
-                  </div>
-
-                  {recipe.ingredients && (
-                    <p className="mt-2 text-xs text-stone-600">
-                      <span className="font-semibold">食材：</span>
-                      {recipe.ingredients}
-                    </p>
-                  )}
-
-                  {recipe.memo && (
-                    <p className="mt-1.5 rounded-lg bg-stone-50 p-2.5 text-xs text-stone-700">
-                      {recipe.memo}
-                    </p>
-                  )}
-
-                  {recipe.url && (
-                    <a
-                      href={recipe.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="mt-2 inline-block text-xs font-medium text-amber-700 underline hover:text-amber-800"
-                    >
-                      🔗 元レシピを開く
-                    </a>
-                  )}
-                </article>
-              ))}
+                    )}
+                  </article>
+                );
+              })}
             </div>
           )}
         </section>
@@ -618,6 +1018,40 @@ export default function RecipePocketPage() {
               {aiStatus && (
                 <p className="mt-1 text-xs text-amber-700">{aiStatus}</p>
               )}
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-stone-700">
+                タグ（自由入力またはタップで追加）
+              </label>
+              <input
+                type="text"
+                value={tagsInput}
+                onChange={(e) => setTagsInput(e.target.value)}
+                placeholder="例：#ワインに合う, #おつまみ"
+                className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none"
+              />
+              <div className="mt-1.5 flex flex-wrap gap-1">
+                {PRESET_TAGS.map((tag) => {
+                  const selected = newFormTags.includes(tag);
+                  return (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() =>
+                        setTagsInput((prev) => toggleTagInString(prev, tag))
+                      }
+                      className={`rounded-full px-2.5 py-0.5 text-xs transition ${
+                        selected
+                          ? "bg-amber-500 text-white"
+                          : "bg-stone-100 text-stone-600 hover:bg-amber-100"
+                      }`}
+                    >
+                      {tag}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             <label className="flex items-center gap-2 text-xs font-medium text-stone-700">
