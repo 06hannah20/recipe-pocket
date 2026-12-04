@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Recipe Pocket",
-    short_name: "Recipe Pocket",
+    name: "マイレシピメモ",
+    short_name: "マイレシピメモ",
     description: "レシピ保存・音声検索アプリ",
     start_url: "/",
     display: "standalone",
