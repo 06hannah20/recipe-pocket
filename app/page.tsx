@@ -31,7 +31,6 @@ const PRESET_TAGS = [
   "#リピ確定",
 ];
 
-// デフォルトのサンプルレシピは空にする（新規ユーザーにダミーを出さないため）
 const INITIAL_RECIPES: Recipe[] = [];
 
 declare global {
@@ -56,7 +55,6 @@ function getTodayKey(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-// 入力文字列を "#タグ" 形式の配列に整える
 function parseTags(raw: string): string[] {
   const parts = raw
     .split(/[,、\s]+/)
@@ -67,7 +65,6 @@ function parseTags(raw: string): string[] {
   return Array.from(new Set(parts));
 }
 
-// 定番タグをテキスト欄に追加・解除する
 function toggleTagInString(currentRaw: string, tag: string): string {
   const normalized = tag.startsWith("#") ? tag : `#${tag}`;
   const current = parseTags(currentRaw);
@@ -82,7 +79,7 @@ export default function RecipePocketPage() {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [loaded, setLoaded] = useState(false);
 
-  // 新規追加フォームの開閉状態（デフォルトは閉じる）
+  // 新規追加フォームの開閉状態
   const [isAddFormOpen, setIsAddFormOpen] = useState(false);
 
   // 検索・タグ絞り込み・音声入力の状態
@@ -121,7 +118,6 @@ export default function RecipePocketPage() {
   const [aiStatus, setAiStatus] = useState("");
   const [aiCountToday, setAiCountToday] = useState(0);
 
-  // 初回読み込み（既存の STORAGE_KEY から読み込むため、友人の保存データは消えない）
   useEffect(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
@@ -155,7 +151,6 @@ export default function RecipePocketPage() {
     }
   }, []);
 
-  // 共有シート（Web Share Target）やURLクエリからの受け取り
   useEffect(() => {
     if (typeof window === "undefined") return;
 
@@ -184,14 +179,12 @@ export default function RecipePocketPage() {
       setMemo((prev) => prev || cleanedText);
     }
 
-    // 共有から飛んできたときは新規追加フォームを自動で開く
     if (sharedTitle || sharedText || sharedUrl) {
       setIsAddFormOpen(true);
       window.history.replaceState({}, "", "/");
     }
   }, []);
 
-  // 変更時に自動保存
   useEffect(() => {
     if (!loaded) return;
     try {
@@ -212,7 +205,6 @@ export default function RecipePocketPage() {
     }
   };
 
-  // AIで食材を自動抽出（新規登録フォーム用）
   const handleExtractIngredients = async () => {
     if (!title.trim() && !memo.trim()) {
       setAiStatus("先に「料理名」か「メモ・作り方」を入力してみてください。");
@@ -225,7 +217,7 @@ export default function RecipePocketPage() {
     }
 
     setIsExtracting(true);
-    setAiStatus("AIが食材を抽出しています…");
+    setAiStatus("✦ AIが食材を抽出しています…");
 
     try {
       const res = await fetch("/api/extract-ingredients", {
@@ -246,7 +238,7 @@ export default function RecipePocketPage() {
 
       setIngredients(data.ingredients);
       recordAiUsage();
-      setAiStatus("食材を自動入力しました！必要に応じて微調整してください。");
+      setAiStatus("✦ 食材を自動入力しました。必要に応じて微調整してください。");
     } catch {
       setAiStatus("通信エラーが発生しました。時間をおいてもう一度お試しください。");
     } finally {
@@ -254,7 +246,6 @@ export default function RecipePocketPage() {
     }
   };
 
-  // AIで食材を自動抽出（編集フォーム用）
   const handleExtractEditIngredients = async () => {
     if (!editTitle.trim() && !editMemo.trim()) {
       setEditAiStatus("先に「料理名」か「メモ」を入力してみてください。");
@@ -267,7 +258,7 @@ export default function RecipePocketPage() {
     }
 
     setIsEditExtracting(true);
-    setEditAiStatus("AIが食材を抽出しています…");
+    setEditAiStatus("✦ AIが食材を抽出しています…");
 
     try {
       const res = await fetch("/api/extract-ingredients", {
@@ -288,7 +279,7 @@ export default function RecipePocketPage() {
 
       setEditIngredients(data.ingredients);
       recordAiUsage();
-      setEditAiStatus("食材を自動入力しました！");
+      setEditAiStatus("✦ 食材を自動入力しました。");
     } catch {
       setEditAiStatus("通信エラーが発生しました。");
     } finally {
@@ -296,7 +287,6 @@ export default function RecipePocketPage() {
     }
   };
 
-  // 音声入力の開始・停止
   const handleVoiceSearch = () => {
     const SpeechRecognitionCtor =
       typeof window !== "undefined"
@@ -323,7 +313,7 @@ export default function RecipePocketPage() {
     recognition.onresult = (event) => {
       const transcript = event.results?.[0]?.[0]?.transcript ?? "";
       setSearchQuery(transcript);
-      setVoiceStatus(`認識結果：「${transcript}」`);
+      setVoiceStatus(`✦ 認識結果：「${transcript}」`);
     };
 
     recognition.onerror = () => {
@@ -337,11 +327,10 @@ export default function RecipePocketPage() {
 
     recognitionRef.current = recognition;
     setIsListening(true);
-    setVoiceStatus("話しかけてください…（例：「鶏むね肉と豆腐」「10分以内」「ワインに合う」）");
+    setVoiceStatus("✦ 話しかけてください…（例：「鶏むね肉と豆腐」「10分以内」「ワインに合う」）");
     recognition.start();
   };
 
-  // 保存済みレシピに使われている全タグ一覧（検索チップ用）
   const allTags = useMemo(() => {
     const set = new Set<string>();
     recipes.forEach((r) => {
@@ -350,7 +339,6 @@ export default function RecipePocketPage() {
     return Array.from(set);
   }, [recipes]);
 
-  // 自然文っぽい検索条件の抽出（10分以内・子ども向け・キーワード/タグ）
   const parsedFilters = useMemo(() => {
     const raw = searchQuery.trim();
     const lower = raw.toLowerCase();
@@ -431,7 +419,6 @@ export default function RecipePocketPage() {
     setTagsInput("");
     setMemo("");
     setAiStatus("");
-    // 保存したらフォームを閉じる
     setIsAddFormOpen(false);
   };
 
@@ -501,59 +488,81 @@ export default function RecipePocketPage() {
   const editFormTags = useMemo(() => parseTags(editTagsInput), [editTagsInput]);
 
   return (
-    <div className="min-h-screen bg-amber-50/50 text-stone-800">
-      <header className="sticky top-0 z-10 border-b border-amber-200/80 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-3">
-          <div>
-            <h1 className="text-xl font-bold tracking-tight text-stone-900">
-              🍳 マイレシピメモ
-            </h1>
-            <p className="text-xs text-stone-500">
-              レシピ保存・音声検索アプリ
+    <div className="relative min-h-screen overflow-x-clip bg-gradient-to-b from-zinc-100 via-neutral-50 to-stone-100 text-neutral-900">
+      {/* 神秘的な光の滲み・きらめき演出（背景） */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
+      >
+        <div className="absolute -top-28 left-1/2 h-80 w-[36rem] -translate-x-1/2 rounded-full bg-white/90 blur-3xl" />
+        <div className="absolute top-44 -left-20 h-72 w-72 rounded-full bg-neutral-300/35 blur-3xl" />
+        <div className="absolute bottom-16 -right-16 h-80 w-80 rounded-full bg-zinc-300/35 blur-3xl" />
+        <span className="absolute top-28 right-[14%] text-xs text-neutral-400/80">✦</span>
+        <span className="absolute top-64 left-[10%] text-[10px] text-neutral-400/70">✧</span>
+        <span className="absolute bottom-36 right-[18%] text-sm text-neutral-300/90">✦</span>
+      </div>
+
+      {/* ヘッダー */}
+      <header className="sticky top-0 z-20 border-b border-neutral-900/10 bg-white/80 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 px-4 py-4">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <h1 className="text-xl font-semibold tracking-wide text-neutral-950">
+                🌿 マイレシピメモ
+              </h1>
+              <span className="text-[11px] tracking-widest text-neutral-400">✦</span>
+            </div>
+            <p className="mt-1 text-xs leading-relaxed tracking-wide text-neutral-600">
+              snsでいいねや保存したレシピをここに集約🍽️
             </p>
           </div>
+
           <button
             type="button"
             onClick={() => setOnlyFavorites((prev) => !prev)}
-            className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition ${
+            className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium tracking-wide transition ${
               onlyFavorites
-                ? "bg-rose-500 text-white"
-                : "bg-amber-100 text-stone-700 hover:bg-amber-200"
+                ? "border-neutral-950 bg-neutral-950 text-white shadow-[0_0_18px_rgba(0,0,0,0.18)]"
+                : "border-neutral-300/90 bg-white/85 text-neutral-700 hover:border-neutral-500 hover:bg-white"
             }`}
           >
-            {onlyFavorites ? "★ お気に入りのみ" : "☆ お気に入り絞り込み"}
+            {onlyFavorites ? "✦ ★ お気に入りのみ" : "✧ ☆ お気に入り"}
           </button>
         </div>
       </header>
 
-      <main className="mx-auto max-w-2xl space-y-4 px-4 py-6">
+      <main className="relative z-10 mx-auto max-w-2xl space-y-5 px-4 py-6">
         {/* 最上部：新規追加ボタン ＆ 展開時の入力フォーム */}
         <section>
           {!isAddFormOpen ? (
             <button
               type="button"
               onClick={() => setIsAddFormOpen(true)}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-amber-500 px-4 py-3.5 text-base font-bold text-white shadow-xs transition hover:bg-amber-600 active:scale-[0.99]"
+              className="group relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-2xl border border-neutral-800/90 bg-gradient-to-r from-neutral-950 via-zinc-900 to-neutral-950 px-5 py-3.5 text-sm font-semibold tracking-wider text-white shadow-[0_8px_28px_rgba(0,0,0,0.14)] transition hover:border-neutral-600 hover:shadow-[0_10px_32px_rgba(0,0,0,0.22)] active:scale-[0.995]"
             >
-              マイレシピメモ新規追加＋
+              <span className="text-xs text-neutral-300 transition-transform duration-300 group-hover:rotate-45 group-hover:text-white">
+                ✦
+              </span>
+              <span>マイレシピメモ新規追加＋</span>
             </button>
           ) : (
             <form
               onSubmit={handleAddRecipe}
-              className="space-y-3.5 rounded-2xl border border-amber-200 bg-white p-4 shadow-xs"
+              className="space-y-4 rounded-2xl border border-neutral-300/80 bg-white/90 p-5 shadow-[0_10px_30px_rgba(0,0,0,0.06)] backdrop-blur-md"
             >
-              <div className="flex items-center justify-between">
-                <h2 className="text-base font-bold text-stone-900">
-                  ➕ マイレシピメモ新規追加
+              <div className="flex items-center justify-between border-b border-neutral-200/80 pb-3">
+                <h2 className="flex items-center gap-1.5 text-sm font-semibold tracking-wide text-neutral-950">
+                  <span className="text-xs text-neutral-500">✦</span>
+                  <span>マイレシピメモ新規追加</span>
                 </h2>
-                <div className="flex items-center gap-3">
-                  <span className="text-xs text-stone-400">
+                <div className="flex items-center gap-2.5">
+                  <span className="rounded-full border border-neutral-200 bg-neutral-50 px-2.5 py-0.5 text-[11px] text-neutral-500">
                     AI {aiCountToday}/{DAILY_AI_LIMIT}
                   </span>
                   <button
                     type="button"
                     onClick={() => setIsAddFormOpen(false)}
-                    className="rounded-lg border border-stone-200 px-2.5 py-1 text-xs font-medium text-stone-600 hover:bg-stone-100"
+                    className="rounded-lg border border-neutral-300 px-2.5 py-1 text-xs text-neutral-600 transition hover:border-neutral-500 hover:text-neutral-950"
                   >
                     ✕ 閉じる
                   </button>
@@ -561,7 +570,7 @@ export default function RecipePocketPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-stone-700">
+                <label className="block text-xs font-medium tracking-wide text-neutral-700">
                   料理名（必須）
                 </label>
                 <input
@@ -570,12 +579,12 @@ export default function RecipePocketPage() {
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="例：鮭のホイル焼き"
-                  className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-base focus:border-amber-500 focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-neutral-300 bg-white/90 px-3.5 py-2 text-base text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-900 focus:bg-white focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-stone-700">
+                <label className="block text-xs font-medium tracking-wide text-neutral-700">
                   参考URL
                 </label>
                 <input
@@ -583,19 +592,19 @@ export default function RecipePocketPage() {
                   value={url}
                   onChange={(e) => setUrl(e.target.value)}
                   placeholder="https://..."
-                  className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-base focus:border-amber-500 focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-neutral-300 bg-white/90 px-3.5 py-2 text-base text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-900 focus:bg-white focus:outline-none"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block text-xs font-semibold text-stone-700">
+                  <label className="block text-xs font-medium tracking-wide text-neutral-700">
                     カテゴリ
                   </label>
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-stone-300 px-2.5 py-2 text-base focus:border-amber-500 focus:outline-none"
+                    className="mt-1 w-full rounded-xl border border-neutral-300 bg-white/90 px-3 py-2 text-base text-neutral-900 focus:border-neutral-900 focus:bg-white focus:outline-none"
                   >
                     <option value="主菜">主菜</option>
                     <option value="副菜">副菜</option>
@@ -605,7 +614,7 @@ export default function RecipePocketPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-stone-700">
+                  <label className="block text-xs font-medium tracking-wide text-neutral-700">
                     目安時間（分）
                   </label>
                   <input
@@ -614,23 +623,23 @@ export default function RecipePocketPage() {
                     max={240}
                     value={cookTime}
                     onChange={(e) => setCookTime(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-base focus:border-amber-500 focus:outline-none"
+                    className="mt-1 w-full rounded-xl border border-neutral-300 bg-white/90 px-3.5 py-2 text-base text-neutral-900 focus:border-neutral-900 focus:bg-white focus:outline-none"
                   />
                 </div>
               </div>
 
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <label className="block text-xs font-semibold text-stone-700">
+                  <label className="block text-xs font-medium tracking-wide text-neutral-700">
                     食材（カンマ区切り）
                   </label>
                   <button
                     type="button"
                     onClick={handleExtractIngredients}
                     disabled={isExtracting}
-                    className="rounded-lg bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900 hover:bg-amber-200 disabled:opacity-50"
+                    className="rounded-full border border-neutral-300 bg-neutral-100 px-2.5 py-0.5 text-xs font-medium text-neutral-800 transition hover:border-neutral-500 hover:bg-neutral-200/80 disabled:opacity-50"
                   >
-                    {isExtracting ? "抽出中…" : "✨ AIで自動入力"}
+                    {isExtracting ? "抽出中…" : "✦ AIで自動入力"}
                   </button>
                 </div>
                 <input
@@ -638,15 +647,15 @@ export default function RecipePocketPage() {
                   value={ingredients}
                   onChange={(e) => setIngredients(e.target.value)}
                   placeholder="例：生鮭, しめじ, バター"
-                  className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-base focus:border-amber-500 focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-neutral-300 bg-white/90 px-3.5 py-2 text-base text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-900 focus:bg-white focus:outline-none"
                 />
                 {aiStatus && (
-                  <p className="mt-1 text-xs text-amber-700">{aiStatus}</p>
+                  <p className="mt-1.5 text-xs text-neutral-600">{aiStatus}</p>
                 )}
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-stone-700">
+                <label className="block text-xs font-medium tracking-wide text-neutral-700">
                   タグ（カンマ・スペース区切り）
                 </label>
                 <input
@@ -654,9 +663,9 @@ export default function RecipePocketPage() {
                   value={tagsInput}
                   onChange={(e) => setTagsInput(e.target.value)}
                   placeholder="例：#時短, #作り置き"
-                  className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-base focus:border-amber-500 focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-neutral-300 bg-white/90 px-3.5 py-2 text-base text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-900 focus:bg-white focus:outline-none"
                 />
-                <div className="mt-1.5 flex flex-wrap gap-1">
+                <div className="mt-2 flex flex-wrap gap-1.5">
                   {PRESET_TAGS.map((tag) => {
                     const selected = newFormTags.includes(tag);
                     return (
@@ -666,10 +675,10 @@ export default function RecipePocketPage() {
                         onClick={() =>
                           setTagsInput((prev) => toggleTagInString(prev, tag))
                         }
-                        className={`rounded-full px-2 py-0.5 text-xs transition ${
+                        className={`rounded-full border px-2.5 py-0.5 text-xs transition ${
                           selected
-                            ? "bg-amber-500 text-white"
-                            : "bg-stone-100 text-stone-600 hover:bg-amber-100"
+                            ? "border-neutral-950 bg-neutral-950 text-white"
+                            : "border-neutral-200 bg-neutral-50 text-neutral-600 hover:border-neutral-400 hover:bg-white"
                         }`}
                       >
                         {tag}
@@ -679,18 +688,18 @@ export default function RecipePocketPage() {
                 </div>
               </div>
 
-              <label className="flex items-center gap-2 text-xs font-medium text-stone-700">
+              <label className="flex items-center gap-2 text-xs text-neutral-700">
                 <input
                   type="checkbox"
                   checked={kidFriendly}
                   onChange={(e) => setKidFriendly(e.target.checked)}
-                  className="h-4 w-4 rounded border-stone-300 text-amber-600"
+                  className="h-4 w-4 rounded border-neutral-400 accent-neutral-950"
                 />
                 子ども向け・取り分けOK
               </label>
 
               <div>
-                <label className="block text-xs font-semibold text-stone-700">
+                <label className="block text-xs font-medium tracking-wide text-neutral-700">
                   メモ・作り方ポイント
                 </label>
                 <textarea
@@ -698,23 +707,23 @@ export default function RecipePocketPage() {
                   value={memo}
                   onChange={(e) => setMemo(e.target.value)}
                   placeholder="味付けのメモやアレンジなど"
-                  className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-base focus:border-amber-500 focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-neutral-300 bg-white/90 px-3.5 py-2 text-base text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-900 focus:bg-white focus:outline-none"
                 />
               </div>
 
-              <div className="flex gap-2">
+              <div className="flex gap-2.5 pt-1">
                 <button
                   type="button"
                   onClick={() => setIsAddFormOpen(false)}
-                  className="w-1/3 rounded-xl border border-stone-300 py-2.5 text-sm font-semibold text-stone-600 hover:bg-stone-100"
+                  className="w-1/3 rounded-xl border border-neutral-300 bg-white py-2.5 text-xs font-medium tracking-wide text-neutral-700 transition hover:bg-neutral-100"
                 >
                   閉じる
                 </button>
                 <button
                   type="submit"
-                  className="w-2/3 rounded-xl bg-amber-500 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-amber-600"
+                  className="w-2/3 rounded-xl border border-neutral-900 bg-neutral-950 py-2.5 text-sm font-semibold tracking-wider text-white shadow-[0_6px_20px_rgba(0,0,0,0.14)] transition hover:bg-neutral-800"
                 >
-                  保存する
+                  ✦ 保存する
                 </button>
               </div>
             </form>
@@ -723,26 +732,26 @@ export default function RecipePocketPage() {
 
         {/* 検索＋タグ絞り込み＋レシピ一覧 */}
         <section className="space-y-4">
-          <div className="rounded-2xl border border-amber-200 bg-white p-4 shadow-xs">
-            <label htmlFor="recipe-search" className="block text-sm font-semibold text-stone-700">
-              🔍 検索・🎤 音声入力
+          <div className="rounded-2xl border border-neutral-200/90 bg-white/85 p-4 shadow-[0_8px_24px_rgba(0,0,0,0.04)] backdrop-blur-md">
+            <label htmlFor="recipe-search" className="block text-xs font-semibold tracking-wider text-neutral-800">
+              ✦ 検索・音声入力
             </label>
-            <div className="mt-2 flex gap-2">
+            <div className="mt-2.5 flex gap-2">
               <input
                 id="recipe-search"
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="例：鶏むね肉 / 10分以内 / ワインに合う"
-                className="flex-1 rounded-xl border border-stone-300 px-3.5 py-2 text-base focus:border-amber-500 focus:outline-none"
+                className="flex-1 rounded-xl border border-neutral-300 bg-white/90 px-3.5 py-2 text-base text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-900 focus:bg-white focus:outline-none"
               />
               <button
                 type="button"
                 onClick={handleVoiceSearch}
-                className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
+                className={`rounded-xl border px-4 py-2 text-xs font-semibold tracking-wide transition ${
                   isListening
-                    ? "animate-pulse bg-red-500 text-white"
-                    : "bg-amber-500 text-white hover:bg-amber-600"
+                    ? "animate-pulse border-neutral-950 bg-neutral-800 text-white"
+                    : "border-neutral-900 bg-neutral-950 text-white hover:bg-neutral-800"
                 }`}
               >
                 {isListening ? "停止" : "🎤 音声"}
@@ -755,7 +764,7 @@ export default function RecipePocketPage() {
                     setSelectedTag(null);
                     setVoiceStatus("");
                   }}
-                  className="rounded-xl border border-stone-300 px-3 py-2 text-xs text-stone-600 hover:bg-stone-100"
+                  className="rounded-xl border border-neutral-300 bg-white px-3 py-2 text-xs text-neutral-600 transition hover:bg-neutral-100"
                 >
                   クリア
                 </button>
@@ -763,14 +772,13 @@ export default function RecipePocketPage() {
             </div>
 
             {voiceStatus && (
-              <p className="mt-2 text-xs text-amber-700">{voiceStatus}</p>
+              <p className="mt-2 text-xs text-neutral-600">{voiceStatus}</p>
             )}
 
-            {/* タグ絞り込みチップ */}
             {allTags.length > 0 && (
-              <div className="mt-3 border-t border-stone-100 pt-2.5">
-                <p className="mb-1.5 text-xs font-semibold text-stone-500">
-                  🏷 タグで絞り込み
+              <div className="mt-3.5 border-t border-neutral-200/70 pt-3">
+                <p className="mb-2 text-[11px] font-medium tracking-wider text-neutral-500">
+                  ✧ タグで絞り込み
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {allTags.map((tag) => {
@@ -780,10 +788,10 @@ export default function RecipePocketPage() {
                         key={tag}
                         type="button"
                         onClick={() => setSelectedTag(active ? null : tag)}
-                        className={`rounded-full px-2.5 py-1 text-xs font-medium transition ${
+                        className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
                           active
-                            ? "bg-amber-500 text-white shadow-xs"
-                            : "bg-stone-100 text-stone-700 hover:bg-amber-100"
+                            ? "border-neutral-950 bg-neutral-950 text-white shadow-[0_0_14px_rgba(0,0,0,0.14)]"
+                            : "border-neutral-200 bg-neutral-50 text-neutral-700 hover:border-neutral-400 hover:bg-white"
                         }`}
                       >
                         {tag}
@@ -795,15 +803,15 @@ export default function RecipePocketPage() {
             )}
 
             {(parsedFilters.wantsKidFriendly || parsedFilters.maxMinutes !== null) && (
-              <div className="mt-2.5 flex flex-wrap gap-1.5 text-xs">
+              <div className="mt-3 flex flex-wrap gap-1.5 text-xs">
                 {parsedFilters.wantsKidFriendly && (
-                  <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 font-medium text-emerald-800">
-                    ✓ 子ども向け条件を認識
+                  <span className="rounded-full border border-neutral-300 bg-neutral-100 px-2.5 py-0.5 font-medium text-neutral-800">
+                    ✦ 子ども向け条件を認識
                   </span>
                 )}
                 {parsedFilters.maxMinutes !== null && (
-                  <span className="rounded-full bg-sky-100 px-2.5 py-0.5 font-medium text-sky-800">
-                    ✓ {parsedFilters.maxMinutes}分以内を認識
+                  <span className="rounded-full border border-neutral-300 bg-neutral-100 px-2.5 py-0.5 font-medium text-neutral-800">
+                    ✦ {parsedFilters.maxMinutes}分以内を認識
                   </span>
                 )}
               </div>
@@ -811,42 +819,45 @@ export default function RecipePocketPage() {
           </div>
 
           <div className="flex items-center justify-between px-1">
-            <h2 className="text-sm font-bold text-stone-700">
+            <h2 className="text-xs font-semibold tracking-wider text-neutral-700">
               保存済みレシピ（{filteredRecipes.length}件）
             </h2>
+            <span className="text-[11px] text-neutral-400">✧</span>
           </div>
 
           {filteredRecipes.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-8 text-center text-sm text-stone-500">
+            <div className="rounded-2xl border border-dashed border-neutral-300 bg-white/75 p-8 text-center text-xs leading-relaxed text-neutral-500 backdrop-blur-xs">
               {recipes.length === 0
-                ? "まだレシピが登録されていません。上の「マイレシピメモ新規追加＋」から追加してみてね！"
-                : "条件に合うレシピが見つかりませんでした。検索条件やタグを変えてみてね！"}
+                ? "まだレシピが登録されていません。上の「マイレシピメモ新規追加＋」から集約してみてください ✦"
+                : "条件に合うレシピが見つかりませんでした。検索条件やタグを変えてみてください。"}
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-3.5">
               {filteredRecipes.map((recipe) => {
                 const isEditing = editingId === recipe.id;
 
                 return (
                   <article
                     key={recipe.id}
-                    className="rounded-2xl border border-stone-200 bg-white p-4 shadow-xs"
+                    className="rounded-2xl border border-neutral-200/90 bg-white/88 p-4 shadow-[0_6px_22px_rgba(0,0,0,0.04)] backdrop-blur-md transition hover:border-neutral-300"
                   >
                     {isEditing ? (
                       <form onSubmit={(e) => handleSaveEdit(e, recipe.id)} className="space-y-3">
-                        <div className="flex items-center justify-between">
-                          <h3 className="text-sm font-bold text-stone-900">✏️ レシピを編集</h3>
+                        <div className="flex items-center justify-between border-b border-neutral-200/70 pb-2">
+                          <h3 className="text-xs font-semibold tracking-wide text-neutral-950">
+                            ✦ レシピを編集
+                          </h3>
                           <button
                             type="button"
                             onClick={cancelEditing}
-                            className="text-xs text-stone-500 hover:text-stone-700"
+                            className="text-xs text-neutral-500 hover:text-neutral-900"
                           >
                             キャンセル
                           </button>
                         </div>
 
                         <div>
-                          <label className="block text-xs font-semibold text-stone-700">
+                          <label className="block text-xs font-medium text-neutral-700">
                             料理名（必須）
                           </label>
                           <input
@@ -854,12 +865,12 @@ export default function RecipePocketPage() {
                             required
                             value={editTitle}
                             onChange={(e) => setEditTitle(e.target.value)}
-                            className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-1.5 text-base focus:border-amber-500 focus:outline-none"
+                            className="mt-1 w-full rounded-xl border border-neutral-300 bg-white px-3 py-1.5 text-base text-neutral-900 focus:border-neutral-900 focus:outline-none"
                           />
                         </div>
 
                         <div>
-                          <label className="block text-xs font-semibold text-stone-700">
+                          <label className="block text-xs font-medium text-neutral-700">
                             参考URL
                           </label>
                           <input
@@ -867,19 +878,19 @@ export default function RecipePocketPage() {
                             value={editUrl}
                             onChange={(e) => setEditUrl(e.target.value)}
                             placeholder="https://..."
-                            className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-1.5 text-base focus:border-amber-500 focus:outline-none"
+                            className="mt-1 w-full rounded-xl border border-neutral-300 bg-white px-3 py-1.5 text-base text-neutral-900 focus:border-neutral-900 focus:outline-none"
                           />
                         </div>
 
                         <div className="grid grid-cols-2 gap-2">
                           <div>
-                            <label className="block text-xs font-semibold text-stone-700">
+                            <label className="block text-xs font-medium text-neutral-700">
                               カテゴリ
                             </label>
                             <select
                               value={editCategory}
                               onChange={(e) => setEditCategory(e.target.value)}
-                              className="mt-1 w-full rounded-xl border border-stone-300 px-2.5 py-1.5 text-base focus:border-amber-500 focus:outline-none"
+                              className="mt-1 w-full rounded-xl border border-neutral-300 bg-white px-2.5 py-1.5 text-base text-neutral-900 focus:border-neutral-900 focus:outline-none"
                             >
                               <option value="主菜">主菜</option>
                               <option value="副菜">副菜</option>
@@ -889,7 +900,7 @@ export default function RecipePocketPage() {
                             </select>
                           </div>
                           <div>
-                            <label className="block text-xs font-semibold text-stone-700">
+                            <label className="block text-xs font-medium text-neutral-700">
                               目安時間（分）
                             </label>
                             <input
@@ -898,38 +909,38 @@ export default function RecipePocketPage() {
                               max={240}
                               value={editCookTime}
                               onChange={(e) => setEditCookTime(e.target.value)}
-                              className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-1.5 text-base focus:border-amber-500 focus:outline-none"
+                              className="mt-1 w-full rounded-xl border border-neutral-300 bg-white px-3 py-1.5 text-base text-neutral-900 focus:border-neutral-900 focus:outline-none"
                             />
                           </div>
                         </div>
 
                         <div>
                           <div className="flex items-center justify-between gap-2">
-                            <label className="block text-xs font-semibold text-stone-700">
+                            <label className="block text-xs font-medium text-neutral-700">
                               食材（カンマ区切り）
                             </label>
                             <button
                               type="button"
                               onClick={handleExtractEditIngredients}
                               disabled={isEditExtracting}
-                              className="rounded-lg bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900 hover:bg-amber-200 disabled:opacity-50"
+                              className="rounded-full border border-neutral-300 bg-neutral-100 px-2.5 py-0.5 text-xs font-medium text-neutral-800 hover:bg-neutral-200 disabled:opacity-50"
                             >
-                              {isEditExtracting ? "抽出中…" : "✨ AIで自動入力"}
+                              {isEditExtracting ? "抽出中…" : "✦ AIで自動入力"}
                             </button>
                           </div>
                           <input
                             type="text"
                             value={editIngredients}
                             onChange={(e) => setEditIngredients(e.target.value)}
-                            className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-1.5 text-base focus:border-amber-500 focus:outline-none"
+                            className="mt-1 w-full rounded-xl border border-neutral-300 bg-white px-3 py-1.5 text-base text-neutral-900 focus:border-neutral-900 focus:outline-none"
                           />
                           {editAiStatus && (
-                            <p className="mt-1 text-xs text-amber-700">{editAiStatus}</p>
+                            <p className="mt-1 text-xs text-neutral-600">{editAiStatus}</p>
                           )}
                         </div>
 
                         <div>
-                          <label className="block text-xs font-semibold text-stone-700">
+                          <label className="block text-xs font-medium text-neutral-700">
                             タグ（カンマ・スペース区切り）
                           </label>
                           <input
@@ -937,7 +948,7 @@ export default function RecipePocketPage() {
                             value={editTagsInput}
                             onChange={(e) => setEditTagsInput(e.target.value)}
                             placeholder="例：#ワインに合う, #おつまみ"
-                            className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-1.5 text-base focus:border-amber-500 focus:outline-none"
+                            className="mt-1 w-full rounded-xl border border-neutral-300 bg-white px-3 py-1.5 text-base text-neutral-900 focus:border-neutral-900 focus:outline-none"
                           />
                           <div className="mt-1.5 flex flex-wrap gap-1">
                             {PRESET_TAGS.map((tag) => {
@@ -949,10 +960,10 @@ export default function RecipePocketPage() {
                                   onClick={() =>
                                     setEditTagsInput((prev) => toggleTagInString(prev, tag))
                                   }
-                                  className={`rounded-full px-2 py-0.5 text-xs transition ${
+                                  className={`rounded-full border px-2 py-0.5 text-xs transition ${
                                     selected
-                                      ? "bg-amber-500 text-white"
-                                      : "bg-stone-100 text-stone-600 hover:bg-amber-100"
+                                      ? "border-neutral-950 bg-neutral-950 text-white"
+                                      : "border-neutral-200 bg-neutral-50 text-neutral-600 hover:bg-neutral-100"
                                   }`}
                                 >
                                   {tag}
@@ -962,39 +973,39 @@ export default function RecipePocketPage() {
                           </div>
                         </div>
 
-                        <label className="flex items-center gap-2 text-xs font-medium text-stone-700">
+                        <label className="flex items-center gap-2 text-xs text-neutral-700">
                           <input
                             type="checkbox"
                             checked={editKidFriendly}
                             onChange={(e) => setEditKidFriendly(e.target.checked)}
-                            className="h-4 w-4 rounded border-stone-300 text-amber-600"
+                            className="h-4 w-4 rounded border-neutral-400 accent-neutral-950"
                           />
                           子ども向け・取り分けOK
                         </label>
 
                         <div>
-                          <label className="block text-xs font-semibold text-stone-700">
+                          <label className="block text-xs font-medium text-neutral-700">
                             メモ・作り方ポイント
                           </label>
                           <textarea
                             rows={2}
                             value={editMemo}
                             onChange={(e) => setEditMemo(e.target.value)}
-                            className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-1.5 text-base focus:border-amber-500 focus:outline-none"
+                            className="mt-1 w-full rounded-xl border border-neutral-300 bg-white px-3 py-1.5 text-base text-neutral-900 focus:border-neutral-900 focus:outline-none"
                           />
                         </div>
 
-                        <div className="flex justify-end gap-2">
+                        <div className="flex justify-end gap-2 pt-1">
                           <button
                             type="button"
                             onClick={cancelEditing}
-                            className="rounded-xl border border-stone-300 px-3 py-1.5 text-xs font-semibold text-stone-600 hover:bg-stone-100"
+                            className="rounded-xl border border-neutral-300 bg-white px-3 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-100"
                           >
                             やめる
                           </button>
                           <button
                             type="submit"
-                            className="rounded-xl bg-amber-500 px-4 py-1.5 text-xs font-bold text-white hover:bg-amber-600"
+                            className="rounded-xl border border-neutral-900 bg-neutral-950 px-4 py-1.5 text-xs font-semibold text-white hover:bg-neutral-800"
                           >
                             変更を保存
                           </button>
@@ -1005,21 +1016,21 @@ export default function RecipePocketPage() {
                         <div className="flex items-start justify-between gap-2">
                           <div>
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="rounded-md bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">
+                              <span className="rounded-full border border-neutral-300 bg-neutral-100 px-2.5 py-0.5 text-[11px] font-medium text-neutral-800">
                                 {recipe.category}
                               </span>
                               {recipe.cookTimeMinutes !== null && (
-                                <span className="rounded-md bg-stone-100 px-2 py-0.5 text-xs text-stone-700">
+                                <span className="rounded-full border border-neutral-200 bg-white px-2.5 py-0.5 text-[11px] text-neutral-600">
                                   ⏱ 約{recipe.cookTimeMinutes}分
                                 </span>
                               )}
                               {recipe.kidFriendly && (
-                                <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">
-                                  👶 子ども向け
+                                <span className="rounded-full border border-neutral-300/80 bg-neutral-50 px-2.5 py-0.5 text-[11px] font-medium text-neutral-700">
+                                  ✧ 子ども向け
                                 </span>
                               )}
                             </div>
-                            <h3 className="mt-1.5 text-base font-bold text-stone-900">
+                            <h3 className="mt-2 text-base font-semibold tracking-wide text-neutral-950">
                               {recipe.title}
                             </h3>
                           </div>
@@ -1029,21 +1040,21 @@ export default function RecipePocketPage() {
                               type="button"
                               onClick={() => toggleFavorite(recipe.id)}
                               aria-label="お気に入り切替"
-                              className="rounded-lg px-1.5 py-1 text-base hover:bg-stone-100"
+                              className="rounded-lg px-1.5 py-1 text-base text-neutral-800 transition hover:bg-neutral-100"
                             >
                               {recipe.favorite ? "★" : "☆"}
                             </button>
                             <button
                               type="button"
                               onClick={() => startEditing(recipe)}
-                              className="rounded-lg border border-stone-200 px-2 py-1 text-xs font-medium text-stone-700 hover:bg-amber-50"
+                              className="rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-xs font-medium text-neutral-700 transition hover:border-neutral-400 hover:bg-neutral-50"
                             >
                               編集
                             </button>
                             <button
                               type="button"
                               onClick={() => deleteRecipe(recipe.id)}
-                              className="rounded-lg px-1.5 py-1 text-xs text-stone-400 hover:bg-red-50 hover:text-red-600"
+                              className="rounded-lg px-1.5 py-1 text-xs text-neutral-400 transition hover:bg-neutral-100 hover:text-neutral-900"
                             >
                               削除
                             </button>
@@ -1051,7 +1062,7 @@ export default function RecipePocketPage() {
                         </div>
 
                         {recipe.tags && recipe.tags.length > 0 && (
-                          <div className="mt-2 flex flex-wrap gap-1.5">
+                          <div className="mt-2.5 flex flex-wrap gap-1.5">
                             {recipe.tags.map((tag) => (
                               <button
                                 key={tag}
@@ -1059,7 +1070,7 @@ export default function RecipePocketPage() {
                                 onClick={() =>
                                   setSelectedTag((prev) => (prev === tag ? null : tag))
                                 }
-                                className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-900 hover:bg-amber-100"
+                                className="rounded-full border border-neutral-200/90 bg-neutral-50 px-2.5 py-0.5 text-xs text-neutral-700 transition hover:border-neutral-400 hover:bg-neutral-100"
                               >
                                 {tag}
                               </button>
@@ -1068,27 +1079,28 @@ export default function RecipePocketPage() {
                         )}
 
                         {recipe.ingredients && (
-                          <p className="mt-2 text-xs text-stone-600">
-                            <span className="font-semibold text-stone-700">食材：</span>
+                          <p className="mt-2.5 text-xs leading-relaxed text-neutral-600">
+                            <span className="font-semibold text-neutral-800">食材：</span>
                             {recipe.ingredients}
                           </p>
                         )}
 
                         {recipe.memo && (
-                          <p className="mt-1.5 rounded-xl bg-amber-50/80 px-3 py-2 text-xs text-stone-700">
+                          <p className="mt-2 rounded-xl border border-neutral-200/70 bg-neutral-50/90 px-3 py-2 text-xs leading-relaxed text-neutral-700">
                             {recipe.memo}
                           </p>
                         )}
 
                         {recipe.url && (
-                          <p className="mt-2">
+                          <p className="mt-2.5">
                             <a
                               href={recipe.url}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="text-xs font-medium text-amber-700 underline hover:text-amber-800"
+                              className="inline-flex items-center gap-1 text-xs font-medium text-neutral-900 underline decoration-neutral-400 underline-offset-4 transition hover:decoration-neutral-950"
                             >
-                              参考レシピを開く ↗
+                              <span>✦ 参考レシピを開く</span>
+                              <span>↗</span>
                             </a>
                           </p>
                         )}
