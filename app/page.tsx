@@ -581,13 +581,14 @@ export default function RecipePocketPage() {
         {/* 最上部：新規追加ボタン ＆ 展開時の入力フォーム */}
         <section>
           {!isAddFormOpen ? (
-            <button
-              type="button"
-              onClick={() => setIsAddFormOpen(true)}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl border border-neutral-600/80 bg-neutral-700 px-5 py-3.5 text-sm font-semibold tracking-wider text-white shadow-[0_6px_22px_rgba(0,0,0,0.12)] transition hover:bg-neutral-600 active:scale-[0.995]"
-            >
-              <span>マイレシピメモ新規追加＋</span>
-            </button>
+           <button
+  type="button"
+  onClick={() => setIsAddFormOpen(true)}
+  style={{ backgroundColor: "#247e3f" }}
+  className="flex w-full items-center justify-center gap-2 rounded-2xl border border-[#1d6633] px-5 py-3.5 text-sm font-semibold tracking-wider text-white shadow-[0_6px_22px_rgba(0,0,0,0.12)] transition hover:opacity-90 active:scale-[0.995]"
+>
+  <span>マイレシピメモ新規追加＋</span>
+</button>
           ) : (
             <form
               onSubmit={handleAddRecipe}
