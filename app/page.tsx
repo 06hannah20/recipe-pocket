@@ -559,7 +559,7 @@ export default function RecipePocketPage() {
               🌿 マイレシピメモ
             </h1>
             <p className="mt-1 text-xs leading-relaxed tracking-wide text-emerald-950/75">
-              snsでいいねや保存したレシピをここに集約🍽️
+              snsでいいねや保存したレシピのURLをここに集約🍽️
             </p>
           </div>
 
