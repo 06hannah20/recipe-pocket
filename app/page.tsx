@@ -31,6 +31,58 @@ const PRESET_TAGS = [
   "#リピ確定",
 ];
 
+const TAG_COLOR_PALETTE = [
+  "border-rose-200 bg-rose-100/90 text-rose-800 hover:bg-rose-200/80",
+  "border-amber-200 bg-amber-100/90 text-amber-800 hover:bg-amber-200/80",
+  "border-emerald-200 bg-emerald-100/90 text-emerald-800 hover:bg-emerald-200/80",
+  "border-sky-200 bg-sky-100/90 text-sky-800 hover:bg-sky-200/80",
+  "border-violet-200 bg-violet-100/90 text-violet-800 hover:bg-violet-200/80",
+  "border-pink-200 bg-pink-100/90 text-pink-800 hover:bg-pink-200/80",
+  "border-teal-200 bg-teal-100/90 text-teal-800 hover:bg-teal-200/80",
+  "border-indigo-200 bg-indigo-100/90 text-indigo-800 hover:bg-indigo-200/80",
+];
+
+const TAG_ACTIVE_PALETTE = [
+  "border-rose-500 bg-rose-500 text-white",
+  "border-amber-500 bg-amber-500 text-white",
+  "border-emerald-600 bg-emerald-600 text-white",
+  "border-sky-500 bg-sky-500 text-white",
+  "border-violet-500 bg-violet-500 text-white",
+  "border-pink-500 bg-pink-500 text-white",
+  "border-teal-600 bg-teal-600 text-white",
+  "border-indigo-500 bg-indigo-500 text-white",
+];
+
+function getTagColorIndex(tag: string): number {
+  let hash = 0;
+  for (let i = 0; i < tag.length; i += 1) {
+    hash = (hash * 31 + tag.charCodeAt(i)) >>> 0;
+  }
+  return hash % TAG_COLOR_PALETTE.length;
+}
+
+function getTagClasses(tag: string, active = false): string {
+  const idx = getTagColorIndex(tag);
+  return active ? TAG_ACTIVE_PALETTE[idx] : TAG_COLOR_PALETTE[idx];
+}
+
+function getCategoryBadgeClasses(category: string): string {
+  switch (category) {
+    case "主菜":
+      return "border-rose-200 bg-rose-100 text-rose-800";
+    case "副菜":
+      return "border-amber-200 bg-amber-100 text-amber-800";
+    case "汁物・スープ":
+      return "border-sky-200 bg-sky-100 text-sky-800";
+    case "ごはん・麺":
+      return "border-violet-200 bg-violet-100 text-violet-800";
+    case "おやつ・離乳食":
+      return "border-pink-200 bg-pink-100 text-pink-800";
+    default:
+      return "border-emerald-200 bg-emerald-100 text-emerald-800";
+  }
+}
+
 const INITIAL_RECIPES: Recipe[] = [];
 
 declare global {
@@ -488,25 +540,25 @@ export default function RecipePocketPage() {
   const editFormTags = useMemo(() => parseTags(editTagsInput), [editTagsInput]);
 
   return (
-    <div className="relative min-h-screen overflow-x-clip bg-gradient-to-b from-neutral-200 via-neutral-100 to-stone-100 text-neutral-900">
+    <div className="relative min-h-screen overflow-x-clip bg-gradient-to-b from-emerald-50/70 via-neutral-100 to-stone-100 text-neutral-900">
       {/* 柔らかな光の滲み演出（背景） */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
       >
-        <div className="absolute -top-28 left-1/2 h-80 w-[36rem] -translate-x-1/2 rounded-full bg-white/85 blur-3xl" />
-        <div className="absolute top-44 -left-20 h-72 w-72 rounded-full bg-neutral-300/40 blur-3xl" />
-        <div className="absolute bottom-16 -right-16 h-80 w-80 rounded-full bg-zinc-300/40 blur-3xl" />
+        <div className="absolute -top-28 left-1/2 h-80 w-[36rem] -translate-x-1/2 rounded-full bg-emerald-100/70 blur-3xl" />
+        <div className="absolute top-44 -left-20 h-72 w-72 rounded-full bg-white/80 blur-3xl" />
+        <div className="absolute bottom-16 -right-16 h-80 w-80 rounded-full bg-neutral-200/50 blur-3xl" />
       </div>
 
-      {/* 最上部＆ヘッダー */}
-      <header className="sticky top-0 z-20 border-b border-neutral-300/80 bg-neutral-200/90 backdrop-blur-xl">
+      {/* 最上部＆ヘッダー（薄めグリーン） */}
+      <header className="sticky top-0 z-20 border-b border-emerald-200/80 bg-emerald-100/90 backdrop-blur-xl">
         <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 px-4 py-4">
           <div className="min-w-0">
             <h1 className="text-xl font-semibold tracking-wide text-neutral-900">
               🌿 マイレシピメモ
             </h1>
-            <p className="mt-1 text-xs leading-relaxed tracking-wide text-neutral-600">
+            <p className="mt-1 text-xs leading-relaxed tracking-wide text-emerald-950/75">
               snsでいいねや保存したレシピをここに集約🍽️
             </p>
           </div>
@@ -516,8 +568,8 @@ export default function RecipePocketPage() {
             onClick={() => setOnlyFavorites((prev) => !prev)}
             className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium tracking-wide transition ${
               onlyFavorites
-                ? "border-neutral-700 bg-neutral-700 text-white shadow-[0_0_16px_rgba(0,0,0,0.12)]"
-                : "border-neutral-300 bg-white/85 text-neutral-700 hover:border-neutral-400 hover:bg-white"
+                ? "border-emerald-700 bg-emerald-700 text-white shadow-[0_0_14px_rgba(16,185,129,0.2)]"
+                : "border-emerald-300/80 bg-white/90 text-neutral-700 hover:border-emerald-400 hover:bg-white"
             }`}
           >
             {onlyFavorites ? "★ お気に入りのみ" : "☆ お気に入り"}
@@ -569,7 +621,7 @@ export default function RecipePocketPage() {
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="例：鮭のホイル焼き"
-                  className="mt-1 w-full rounded-xl border border-neutral-300 bg-white/90 px-3.5 py-2 text-base text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-700 focus:bg-white focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-neutral-300 bg-white/90 px-3.5 py-2 text-base text-neutral-900 placeholder:text-neutral-400 focus:border-emerald-600 focus:bg-white focus:outline-none"
                 />
               </div>
 
@@ -582,7 +634,7 @@ export default function RecipePocketPage() {
                   value={url}
                   onChange={(e) => setUrl(e.target.value)}
                   placeholder="https://..."
-                  className="mt-1 w-full rounded-xl border border-neutral-300 bg-white/90 px-3.5 py-2 text-base text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-700 focus:bg-white focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-neutral-300 bg-white/90 px-3.5 py-2 text-base text-neutral-900 placeholder:text-neutral-400 focus:border-emerald-600 focus:bg-white focus:outline-none"
                 />
               </div>
 
@@ -594,7 +646,7 @@ export default function RecipePocketPage() {
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-neutral-300 bg-white/90 px-3 py-2 text-base text-neutral-900 focus:border-neutral-700 focus:bg-white focus:outline-none"
+                    className="mt-1 w-full rounded-xl border border-neutral-300 bg-white/90 px-3 py-2 text-base text-neutral-900 focus:border-emerald-600 focus:bg-white focus:outline-none"
                   >
                     <option value="主菜">主菜</option>
                     <option value="副菜">副菜</option>
@@ -613,7 +665,7 @@ export default function RecipePocketPage() {
                     max={240}
                     value={cookTime}
                     onChange={(e) => setCookTime(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-neutral-300 bg-white/90 px-3.5 py-2 text-base text-neutral-900 focus:border-neutral-700 focus:bg-white focus:outline-none"
+                    className="mt-1 w-full rounded-xl border border-neutral-300 bg-white/90 px-3.5 py-2 text-base text-neutral-900 focus:border-emerald-600 focus:bg-white focus:outline-none"
                   />
                 </div>
               </div>
@@ -627,7 +679,7 @@ export default function RecipePocketPage() {
                     type="button"
                     onClick={handleExtractIngredients}
                     disabled={isExtracting}
-                    className="rounded-full border border-neutral-300 bg-neutral-100 px-2.5 py-0.5 text-xs font-medium text-neutral-800 transition hover:border-neutral-400 hover:bg-neutral-200/80 disabled:opacity-50"
+                    className="rounded-full border border-emerald-300/80 bg-emerald-100/80 px-2.5 py-0.5 text-xs font-medium text-emerald-900 transition hover:bg-emerald-200/80 disabled:opacity-50"
                   >
                     {isExtracting ? "抽出中…" : "AIで自動入力"}
                   </button>
@@ -637,7 +689,7 @@ export default function RecipePocketPage() {
                   value={ingredients}
                   onChange={(e) => setIngredients(e.target.value)}
                   placeholder="例：生鮭, しめじ, バター"
-                  className="mt-1 w-full rounded-xl border border-neutral-300 bg-white/90 px-3.5 py-2 text-base text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-700 focus:bg-white focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-neutral-300 bg-white/90 px-3.5 py-2 text-base text-neutral-900 placeholder:text-neutral-400 focus:border-emerald-600 focus:bg-white focus:outline-none"
                 />
                 {aiStatus && (
                   <p className="mt-1.5 text-xs text-neutral-600">{aiStatus}</p>
@@ -653,7 +705,7 @@ export default function RecipePocketPage() {
                   value={tagsInput}
                   onChange={(e) => setTagsInput(e.target.value)}
                   placeholder="例：#時短, #作り置き"
-                  className="mt-1 w-full rounded-xl border border-neutral-300 bg-white/90 px-3.5 py-2 text-base text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-700 focus:bg-white focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-neutral-300 bg-white/90 px-3.5 py-2 text-base text-neutral-900 placeholder:text-neutral-400 focus:border-emerald-600 focus:bg-white focus:outline-none"
                 />
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {PRESET_TAGS.map((tag) => {
@@ -665,11 +717,10 @@ export default function RecipePocketPage() {
                         onClick={() =>
                           setTagsInput((prev) => toggleTagInString(prev, tag))
                         }
-                        className={`rounded-full border px-2.5 py-0.5 text-xs transition ${
+                        className={`rounded-full border px-2.5 py-0.5 text-xs font-medium transition ${getTagClasses(
+                          tag,
                           selected
-                            ? "border-neutral-700 bg-neutral-700 text-white"
-                            : "border-neutral-200 bg-neutral-50 text-neutral-600 hover:border-neutral-400 hover:bg-white"
-                        }`}
+                        )}`}
                       >
                         {tag}
                       </button>
@@ -683,7 +734,7 @@ export default function RecipePocketPage() {
                   type="checkbox"
                   checked={kidFriendly}
                   onChange={(e) => setKidFriendly(e.target.checked)}
-                  className="h-4 w-4 rounded border-neutral-400 accent-neutral-700"
+                  className="h-4 w-4 rounded border-neutral-400 accent-emerald-700"
                 />
                 子ども向け・取り分けOK
               </label>
@@ -697,7 +748,7 @@ export default function RecipePocketPage() {
                   value={memo}
                   onChange={(e) => setMemo(e.target.value)}
                   placeholder="味付けのメモやアレンジなど"
-                  className="mt-1 w-full rounded-xl border border-neutral-300 bg-white/90 px-3.5 py-2 text-base text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-700 focus:bg-white focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-neutral-300 bg-white/90 px-3.5 py-2 text-base text-neutral-900 placeholder:text-neutral-400 focus:border-emerald-600 focus:bg-white focus:outline-none"
                 />
               </div>
 
@@ -733,15 +784,15 @@ export default function RecipePocketPage() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="例：鶏むね肉 / 10分以内 / ワインに合う"
-                className="flex-1 rounded-xl border border-neutral-300 bg-white/90 px-3.5 py-2 text-base text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-700 focus:bg-white focus:outline-none"
+                className="flex-1 rounded-xl border border-neutral-300 bg-white/90 px-3.5 py-2 text-base text-neutral-900 placeholder:text-neutral-400 focus:border-emerald-600 focus:bg-white focus:outline-none"
               />
               <button
                 type="button"
                 onClick={handleVoiceSearch}
                 className={`rounded-xl border px-4 py-2 text-xs font-semibold tracking-wide transition ${
                   isListening
-                    ? "animate-pulse border-neutral-700 bg-neutral-600 text-white"
-                    : "border-neutral-600/80 bg-neutral-700 text-white hover:bg-neutral-600"
+                    ? "animate-pulse border-emerald-500 bg-emerald-500 text-white"
+                    : "border-emerald-300 bg-emerald-100 text-emerald-950 hover:bg-emerald-200"
                 }`}
               >
                 {isListening ? "停止" : "🎤 音声"}
@@ -778,11 +829,10 @@ export default function RecipePocketPage() {
                         key={tag}
                         type="button"
                         onClick={() => setSelectedTag(active ? null : tag)}
-                        className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
+                        className={`rounded-full border px-3 py-1 text-xs font-medium transition ${getTagClasses(
+                          tag,
                           active
-                            ? "border-neutral-700 bg-neutral-700 text-white shadow-[0_0_12px_rgba(0,0,0,0.1)]"
-                            : "border-neutral-200 bg-neutral-50 text-neutral-700 hover:border-neutral-400 hover:bg-white"
-                        }`}
+                        )}`}
                       >
                         {tag}
                       </button>
@@ -795,12 +845,12 @@ export default function RecipePocketPage() {
             {(parsedFilters.wantsKidFriendly || parsedFilters.maxMinutes !== null) && (
               <div className="mt-3 flex flex-wrap gap-1.5 text-xs">
                 {parsedFilters.wantsKidFriendly && (
-                  <span className="rounded-full border border-neutral-300 bg-neutral-100 px-2.5 py-0.5 font-medium text-neutral-800">
+                  <span className="rounded-full border border-emerald-200 bg-emerald-100/80 px-2.5 py-0.5 font-medium text-emerald-900">
                     子ども向け条件を認識
                   </span>
                 )}
                 {parsedFilters.maxMinutes !== null && (
-                  <span className="rounded-full border border-neutral-300 bg-neutral-100 px-2.5 py-0.5 font-medium text-neutral-800">
+                  <span className="rounded-full border border-sky-200 bg-sky-100/80 px-2.5 py-0.5 font-medium text-sky-900">
                     {parsedFilters.maxMinutes}分以内を認識
                   </span>
                 )}
@@ -854,7 +904,7 @@ export default function RecipePocketPage() {
                             required
                             value={editTitle}
                             onChange={(e) => setEditTitle(e.target.value)}
-                            className="mt-1 w-full rounded-xl border border-neutral-300 bg-white px-3 py-1.5 text-base text-neutral-900 focus:border-neutral-700 focus:outline-none"
+                            className="mt-1 w-full rounded-xl border border-neutral-300 bg-white px-3 py-1.5 text-base text-neutral-900 focus:border-emerald-600 focus:outline-none"
                           />
                         </div>
 
@@ -867,7 +917,7 @@ export default function RecipePocketPage() {
                             value={editUrl}
                             onChange={(e) => setEditUrl(e.target.value)}
                             placeholder="https://..."
-                            className="mt-1 w-full rounded-xl border border-neutral-300 bg-white px-3 py-1.5 text-base text-neutral-900 focus:border-neutral-700 focus:outline-none"
+                            className="mt-1 w-full rounded-xl border border-neutral-300 bg-white px-3 py-1.5 text-base text-neutral-900 focus:border-emerald-600 focus:outline-none"
                           />
                         </div>
 
@@ -879,7 +929,7 @@ export default function RecipePocketPage() {
                             <select
                               value={editCategory}
                               onChange={(e) => setEditCategory(e.target.value)}
-                              className="mt-1 w-full rounded-xl border border-neutral-300 bg-white px-2.5 py-1.5 text-base text-neutral-900 focus:border-neutral-700 focus:outline-none"
+                              className="mt-1 w-full rounded-xl border border-neutral-300 bg-white px-2.5 py-1.5 text-base text-neutral-900 focus:border-emerald-600 focus:outline-none"
                             >
                               <option value="主菜">主菜</option>
                               <option value="副菜">副菜</option>
@@ -898,7 +948,7 @@ export default function RecipePocketPage() {
                               max={240}
                               value={editCookTime}
                               onChange={(e) => setEditCookTime(e.target.value)}
-                              className="mt-1 w-full rounded-xl border border-neutral-300 bg-white px-3 py-1.5 text-base text-neutral-900 focus:border-neutral-700 focus:outline-none"
+                              className="mt-1 w-full rounded-xl border border-neutral-300 bg-white px-3 py-1.5 text-base text-neutral-900 focus:border-emerald-600 focus:outline-none"
                             />
                           </div>
                         </div>
@@ -912,7 +962,7 @@ export default function RecipePocketPage() {
                               type="button"
                               onClick={handleExtractEditIngredients}
                               disabled={isEditExtracting}
-                              className="rounded-full border border-neutral-300 bg-neutral-100 px-2.5 py-0.5 text-xs font-medium text-neutral-800 hover:bg-neutral-200 disabled:opacity-50"
+                              className="rounded-full border border-emerald-300/80 bg-emerald-100/80 px-2.5 py-0.5 text-xs font-medium text-emerald-900 hover:bg-emerald-200 disabled:opacity-50"
                             >
                               {isEditExtracting ? "抽出中…" : "AIで自動入力"}
                             </button>
@@ -921,7 +971,7 @@ export default function RecipePocketPage() {
                             type="text"
                             value={editIngredients}
                             onChange={(e) => setEditIngredients(e.target.value)}
-                            className="mt-1 w-full rounded-xl border border-neutral-300 bg-white px-3 py-1.5 text-base text-neutral-900 focus:border-neutral-700 focus:outline-none"
+                            className="mt-1 w-full rounded-xl border border-neutral-300 bg-white px-3 py-1.5 text-base text-neutral-900 focus:border-emerald-600 focus:outline-none"
                           />
                           {editAiStatus && (
                             <p className="mt-1 text-xs text-neutral-600">{editAiStatus}</p>
@@ -937,7 +987,7 @@ export default function RecipePocketPage() {
                             value={editTagsInput}
                             onChange={(e) => setEditTagsInput(e.target.value)}
                             placeholder="例：#ワインに合う, #おつまみ"
-                            className="mt-1 w-full rounded-xl border border-neutral-300 bg-white px-3 py-1.5 text-base text-neutral-900 focus:border-neutral-700 focus:outline-none"
+                            className="mt-1 w-full rounded-xl border border-neutral-300 bg-white px-3 py-1.5 text-base text-neutral-900 focus:border-emerald-600 focus:outline-none"
                           />
                           <div className="mt-1.5 flex flex-wrap gap-1">
                             {PRESET_TAGS.map((tag) => {
@@ -949,11 +999,10 @@ export default function RecipePocketPage() {
                                   onClick={() =>
                                     setEditTagsInput((prev) => toggleTagInString(prev, tag))
                                   }
-                                  className={`rounded-full border px-2 py-0.5 text-xs transition ${
+                                  className={`rounded-full border px-2 py-0.5 text-xs font-medium transition ${getTagClasses(
+                                    tag,
                                     selected
-                                      ? "border-neutral-700 bg-neutral-700 text-white"
-                                      : "border-neutral-200 bg-neutral-50 text-neutral-600 hover:bg-neutral-100"
-                                  }`}
+                                  )}`}
                                 >
                                   {tag}
                                 </button>
@@ -967,7 +1016,7 @@ export default function RecipePocketPage() {
                             type="checkbox"
                             checked={editKidFriendly}
                             onChange={(e) => setEditKidFriendly(e.target.checked)}
-                            className="h-4 w-4 rounded border-neutral-400 accent-neutral-700"
+                            className="h-4 w-4 rounded border-neutral-400 accent-emerald-700"
                           />
                           子ども向け・取り分けOK
                         </label>
@@ -980,7 +1029,7 @@ export default function RecipePocketPage() {
                             rows={2}
                             value={editMemo}
                             onChange={(e) => setEditMemo(e.target.value)}
-                            className="mt-1 w-full rounded-xl border border-neutral-300 bg-white px-3 py-1.5 text-base text-neutral-900 focus:border-neutral-700 focus:outline-none"
+                            className="mt-1 w-full rounded-xl border border-neutral-300 bg-white px-3 py-1.5 text-base text-neutral-900 focus:border-emerald-600 focus:outline-none"
                           />
                         </div>
 
@@ -1005,7 +1054,11 @@ export default function RecipePocketPage() {
                         <div className="flex items-start justify-between gap-2">
                           <div>
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="rounded-full border border-neutral-300 bg-neutral-100 px-2.5 py-0.5 text-[11px] font-medium text-neutral-800">
+                              <span
+                                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${getCategoryBadgeClasses(
+                                  recipe.category
+                                )}`}
+                              >
                                 {recipe.category}
                               </span>
                               {recipe.cookTimeMinutes !== null && (
@@ -1014,7 +1067,7 @@ export default function RecipePocketPage() {
                                 </span>
                               )}
                               {recipe.kidFriendly && (
-                                <span className="rounded-full border border-neutral-300/80 bg-neutral-50 px-2.5 py-0.5 text-[11px] font-medium text-neutral-700">
+                                <span className="rounded-full border border-emerald-200/80 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-800">
                                   子ども向け
                                 </span>
                               )}
@@ -1052,18 +1105,24 @@ export default function RecipePocketPage() {
 
                         {recipe.tags && recipe.tags.length > 0 && (
                           <div className="mt-2.5 flex flex-wrap gap-1.5">
-                            {recipe.tags.map((tag) => (
-                              <button
-                                key={tag}
-                                type="button"
-                                onClick={() =>
-                                  setSelectedTag((prev) => (prev === tag ? null : tag))
-                                }
-                                className="rounded-full border border-neutral-200/90 bg-neutral-50 px-2.5 py-0.5 text-xs text-neutral-700 transition hover:border-neutral-400 hover:bg-neutral-100"
-                              >
-                                {tag}
-                              </button>
-                            ))}
+                            {recipe.tags.map((tag) => {
+                              const active = selectedTag === tag;
+                              return (
+                                <button
+                                  key={tag}
+                                  type="button"
+                                  onClick={() =>
+                                    setSelectedTag((prev) => (prev === tag ? null : tag))
+                                  }
+                                  className={`rounded-full border px-2.5 py-0.5 text-xs font-medium transition ${getTagClasses(
+                                    tag,
+                                    active
+                                  )}`}
+                                >
+                                  {tag}
+                                </button>
+                              );
+                            })}
                           </div>
                         )}
 
@@ -1086,7 +1145,7 @@ export default function RecipePocketPage() {
                               href={recipe.url}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 text-xs font-medium text-neutral-900 underline decoration-neutral-400 underline-offset-4 transition hover:decoration-neutral-800"
+                              className="inline-flex items-center gap-1 text-xs font-medium text-emerald-800 underline decoration-emerald-400 underline-offset-4 transition hover:text-emerald-950"
                             >
                               <span>参考レシピを開く</span>
                               <span>↗</span>
